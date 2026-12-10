@@ -1,0 +1,16 @@
+node_modules/
+__pycache__/
+*.log
+router/router_log.jsonl
+
+# secrets and runtime state live in ~/.claude/channels/, never here; these are a safety net
+.env
+*.secret
+hq.json
+chats.json
+mcp-*.json
+inbox/
+
+# one-off scripts for the author's own PC
+catch-up.ps1
+morning-start.ps1

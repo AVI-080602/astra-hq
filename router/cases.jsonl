@@ -1,0 +1,30 @@
+{"task": "what's the status of the clip tracker?", "tier": "sonnet"}
+{"task": "how many clips are ready for tonight?", "tier": "sonnet"}
+{"task": "show me the last 5 commits in CRM", "tier": "sonnet"}
+{"task": "list the files in shorts-pipeline", "tier": "sonnet"}
+{"task": "remind me what the Phase 2 rate question was", "tier": "sonnet"}
+{"task": "run the tests in CRM and tell me what fails", "tier": "sonnet"}
+{"task": "rename clip 03 to 04 in the ready folder", "tier": "sonnet"}
+{"task": "summarise the TONIGHT.md posting plan", "tier": "sonnet"}
+{"task": "cut 3 more clips from the Casita Tour video with the clip script", "tier": "sonnet"}
+{"task": "log 800 views at 24h for clip 5 in the tracker", "tier": "sonnet"}
+{"task": "add a TODO note to the README about adding auth", "tier": "sonnet"}
+{"task": "fix the typo in the pack.py help text", "tier": "sonnet"}
+{"task": "change the discount rule in the POS project so sale items get no 10% off", "tier": "opus"}
+{"task": "why does the Telegram session stop answering after the laptop sleeps? debug it", "tier": "opus"}
+{"task": "review the posting script for bugs before I use it on real accounts", "tier": "opus"}
+{"task": "the CRM Shopify test is flaky, find the root cause", "tier": "opus"}
+{"task": "update the pricing rules in the database so trade customers get 10 percent", "tier": "opus"}
+{"task": "add PII detection with Presidio to the Inhouse Intelligence router and update the tests", "tier": "opus"}
+{"task": "compare Postiz with our own scheduler and decide which to keep", "tier": "opus"}
+{"task": "rotate the exposed credentials in deploy.sh and tell me what else leaked", "tier": "opus"}
+{"task": "should we use fine-tuning or retrieval for the first client? give me a recommendation", "tier": "opus"}
+{"task": "write a migration for the new orders table and check it against the existing schema", "tier": "opus"}
+{"task": "build the whole always-on broker with a topic per project, design it first, then implement it end to end across the CRM, POS and Avi folders, then write tests, then document the setup", "tier": "fable"}
+{"task": "refactor the entire clip pipeline into a package, redesign the scoring system from scratch, then migrate the tracker, then review the whole system for security problems and fix them", "tier": "fable"}
+{"task": "use opus: list the files in assistant", "tier": "opus"}
+{"task": "use sonnet to investigate why production billing is wrong", "tier": "sonnet"}
+{"task": "check the status of the deploy", "tier": "sonnet"}
+{"task": "plan the architecture for a multi-tenant version of Inhouse Intelligence, compare hosting options, then build a prototype from scratch", "tier": "fable"}
+{"task": "we need to create a new folder and have a chat within it, the project is about xyz, first research about it and create a product architecture following these xyz steps, and until then I will be home", "tier": "opus"}
+{"task": "research competitors for the anime channel and write a content strategy while I am out", "tier": "opus"}
