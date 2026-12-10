@@ -138,3 +138,7 @@ bun run test_live.ts    # starts a real Claude Code session and uses some of you
 - Sessions cannot watch video or hear audio directly. They are told where the file is and must extract frames or transcribe it with tools on the PC.
 - `channel.ts` and `start-hq-session.ps1` are the older design, where each project ran in a visible terminal tab as a custom Claude Code channel. They still work through `start-all.ps1 -Tabs`, but each tab waits for a confirmation at the PC.
 - This is a personal tool. It runs Claude Code with your account on your own machine; review the permission settings before leaving it unattended.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
