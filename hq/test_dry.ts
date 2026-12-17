@@ -1,13 +1,18 @@
 // Dry-run test of the broker (v2: background sessions). No Telegram, no real Claude, temp state folder.
 //   bun run test_dry.ts
 import { mkdtempSync, readFileSync, writeFileSync } from 'fs'
+import { diffStat, snapshot } from './diffstat'
 import { tmpdir, homedir } from 'os'
 import { join } from 'path'
 
 const BUN = process.execPath
 const state = mkdtempSync(join(tmpdir(), 'hq-test-'))
 const proj = process.env.HQ_TEST_PROJECT ?? join(homedir(), 'Desktop', 'Personal_Projects', 'Avi')   // any existing folder under ~/Desktop
-writeFileSync(join(state, 'hq.json'), JSON.stringify({ owner_id: '1', group_id: '-100', projects: { demo: { path: proj, thread_id: 42 }, tabby: { path: proj, thread_id: 43 } } }))
+const repo = mkdtempSync(join(tmpdir(), 'hq-repo-'))
+const git = (...a: string[]) => Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: repo }).stdout.toString()
+const put = (f: string, t: string) => writeFileSync(join(repo, f), t)
+git('init', '-q'); put('kept.txt', 'one\n'); put('dirty.txt', 'one\n'); put('.gitignore', 'secret.env\n'); git('add', '-A'); git('commit', '-qm', 'start')
+writeFileSync(join(state, 'hq.json'), JSON.stringify({ owner_id: '1', group_id: '-100', projects: { demo: { path: proj, thread_id: 42 }, tabby: { path: proj, thread_id: 43 }, gitty: { path: repo, thread_id: 44 } } }))
 const PORT = '8799'
 const env = { ...process.env, HQ_DRY: '1', HQ_STATE_DIR: state, HQ_PORT: PORT,
   HQ_CLAUDE_CMD: JSON.stringify([BUN, 'run', join(import.meta.dir, 'fake_claude.ts')]) }
@@ -95,6 +100,29 @@ tab.tx({ jsonrpc: '2.0', method: 'notifications/initialized' })
 await until(async () => /ON \(tab\)\s+tabby/.test((await api('/dry/inbound', { text: '/status' })).json?.reply ?? ''))
 check('message goes to the open tab, not a background session', (await api('/dry/inbound', { thread: 43, text: 'to the tab' })).json?.how === 'tab')
 check('the tab receives it', !!(await tab.waitFor(m => m.method === 'notifications/claude/channel' && m.params?.content === 'to the tab')))
+
+// --- diff stat: only what the turn changed, including new files ---
+put('dirty.txt', 'edited by the owner before the turn\n')
+const said = async (word: string) => until(async () => (await out()).find(o => o.thread === 44 && o.text?.startsWith('echo: ') && o.text.includes(word)))
+await api('/dry/inbound', { thread: 44, text: 'write-file new.txt please' })
+const t1 = (await said('new.txt'))?.text ?? ''
+check('a turn that adds a file lists it', /Changed this turn:\n new\.txt \|/.test(t1), t1)
+check('changes from before the turn are left out', !t1.includes('dirty.txt'), t1)
+await api('/dry/inbound', { thread: 44, text: 'just talking' })
+const t2 = (await said('just talking'))?.text ?? 'missing'
+check('a turn that changes nothing has no stat', !t2.includes('Changed this turn') && t2 !== 'missing', t2)
+await api('/dry/inbound', { thread: 44, text: 'write-file kept.txt now' })
+const t3 = (await said('kept.txt now'))?.text ?? ''
+check('a turn that edits a file lists only that file', /kept\.txt \|/.test(t3) && !t3.includes('new.txt') && /1 file changed/.test(t3), t3)
+
+const staged = git('status', '--porcelain')
+const a = await snapshot(repo)
+put('gone-later.txt', 'x\n'); put('secret.env', 'x\n'); put('kept.txt', 'two\n'); git('add', 'kept.txt'); git('commit', '-qm', 'during the turn')
+const stat = await diffStat(repo, a, await snapshot(repo))
+check('a commit made during the turn still shows', /kept\.txt/.test(stat) && /gone-later\.txt/.test(stat), stat)
+check('ignored files stay out', !stat.includes('secret.env'), stat)
+check('the real index is not touched', git('status', '--porcelain').includes('?? gone-later.txt') && staged.includes('?? new.txt'), git('status', '--porcelain'))
+check('a folder without git gives no snapshot', await snapshot(state) === null)
 
 // --- commands ---
 const made = (await api('/dry/inbound', { text: '/new hq-test-proj' })).json?.reply ?? ''

@@ -19,6 +19,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import { extname, join, resolve, sep } from 'path'
 import { homedir } from 'os'
 import { randomBytes, randomUUID } from 'crypto'
+import { diffStat, snapshot } from './diffstat'
 
 const STATE = process.env.HQ_STATE_DIR ?? join(homedir(), '.claude', 'channels', 'telegram-hq')
 const PORT = Number(process.env.HQ_PORT ?? 8765)
@@ -83,7 +84,7 @@ if (!cfg.owner_id) { log(`hq.json has no owner_id. Put your numeric Telegram use
 const byThread = (t: number) => Object.entries(cfg.projects).find(([, p]) => p.thread_id === t)?.[0]
 
 // ---------- state ----------
-type Runner = { name: string; proc: any; pending: number; last: number; errTail: string; lastTyping: number; stopping: boolean }
+type Runner = { name: string; proc: any; pending: number; last: number; errTail: string; lastTyping: number; stopping: boolean; base: Promise<string | null> }
 type Pending = { project: string; detail: string; kind: 'channel' | 'tool'; ws?: any; reqId?: number; timer?: any }
 const tabs = new Map<string, any>()                // project -> websocket of an old terminal-tab session (channel.ts)
 const toolLinks = new Map<string, any>()           // project -> websocket of tools.ts
@@ -177,7 +178,7 @@ function startRunner(name: string): Runner {
     '--append-system-prompt', systemPrompt(name)]
   if (p.permission_mode) args.push('--permission-mode', p.permission_mode)
   const proc = Bun.spawn(args, { cwd: p.path, env: cleanEnv(), stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' })
-  const r: Runner = { name, proc, pending: 0, last: Date.now(), errTail: '', lastTyping: 0, stopping: false }
+  const r: Runner = { name, proc, pending: 0, last: Date.now(), errTail: '', lastTyping: 0, stopping: false, base: Promise.resolve(null) }
   runners.set(name, r)
   log(`background session started: ${name} (pid ${proc.pid})`)
 
@@ -220,9 +221,13 @@ async function onEvent(r: Runner, ev: any) {
   }
   if (ev.type !== 'result') return
   r.pending = Math.max(0, r.pending - 1)
+  const before = r.base                              // take both before any await: the next message may move r.base
+  const after = r.base = snapshot(p.path)
   let text = typeof ev.result === 'string' ? ev.result.trim() : ''
   if (ev.is_error || (ev.subtype && ev.subtype !== 'success')) text = `Session error (${ev.subtype ?? 'error'}).${text ? '\n' + text : ''}`
   if (!text) text = '(done, no text reply)'
+  const stat = await diffStat(p.path, await before, await after)
+  if (stat) text += `\n\nChanged this turn:\n${stat}`
   await send(p.thread_id, text).catch(e => log(`send result failed for ${r.name}: ${e?.message ?? e}`))
 }
 function stopRunner(name: string): boolean {
@@ -322,7 +327,9 @@ async function routeToProject(name: string, payload: { content: string; meta: Re
     ? '[Astra HQ broker note: this session runs in the background on the owner\'s PC. Your final message of each turn is delivered to their Telegram topic automatically as plain text; there is no reply tool any more. Use mcp__hq__send_file to send a file. Keep replies short. The owner\'s message follows.]\n\n'
     : ''
   const text = note + payload.content + (payload.meta.image_path ? `\n[The owner attached a photo. Read this file: ${payload.meta.image_path}]` : '')
+  if (r.pending === 0) r.base = snapshot(cfg.projects[name]!.path)   // idle: start from how the folder is now
   r.pending++; r.last = Date.now()
+  await r.base                                       // the session must not touch files before the snapshot
   r.proc.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, parent_tool_use_id: null }) + '\n')
   r.proc.stdin.flush()
   return how

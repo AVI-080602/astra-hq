@@ -25,6 +25,7 @@ Claude Code session in the project folder
 - **One topic, one project.** `hq.json` maps each topic to a folder.
 - **Sessions start on demand.** The first message to a sleeping topic starts its session. It is stopped after 4 idle hours and resumed, with the same conversation, on the next message.
 - **Replies.** The session's final message of each turn is posted to the topic.
+- **What changed.** If a turn changes files in a Git project, the reply ends with a `git diff --stat` of just that turn, new files included. Ignored files and folders without Git show nothing.
 - **Permission prompts.** When Claude Code needs approval for a tool, the topic gets the tool name and input with Allow and Deny buttons. No answer in 30 minutes counts as Deny.
 - **Attachments.** Photos, videos, voice messages, audio and documents are saved on the PC and the session is given the path. Telegram limits bot downloads to 20 MB. Saved files are removed after 7 days.
 - **Owner only.** Messages from anyone except the configured owner id are dropped without a reply.
